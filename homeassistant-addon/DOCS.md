@@ -6,7 +6,7 @@ The Samsung EMDX web app, run by Home Assistant. Open it from **E-Paper** in the
 
 1. Open **E-Paper** in the sidebar.
 2. Choose **Add display** and enter its name, IP address and PIN (from the display's network screen). **Scan network** finds displays that are awake.
-3. Open the display's settings (the gear) and set **Sleep mode** to **Network standby** and its **MAC address**. Then the app can wake it to send images and run its schedule. In deep sleep, a display only wakes for its power button, so images wait until then.
+3. Open the display's settings (the gear) and set **Sleep mode** to **Network standby** and its **MAC address**. Then the app can wake it to send images and run its schedule. In deep sleep, a display only wakes for its power button, so images wait until then. **Off** keeps a display awake all the time, so images go out at once; it's best for one that's plugged in, since staying awake uses far more battery.
 
 ## Configuration
 

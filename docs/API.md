@@ -156,7 +156,7 @@ Other status endpoints:
 | `POST /api/displays/:display/sleep/force` | Deep sleep: only its button or wake timer brings it back |
 | `GET /api/displays/:display/settings` | Settings stored on the display (orientation, sleep, clock, time zone…) |
 | `PUT /api/displays/:display` with `{ "upRotation": 180 }` | For a display hung upside down: turns every image sent to it around (0, 90, 180 or 270). `resend` sends the current one that way |
-| `PUT /api/displays/:display/settings` | Changes them, for example `{ "orientation": "landscape" }` |
+| `PUT /api/displays/:display/settings` | Changes them, for example `{ "orientation": "landscape" }`. `{ "sleepMode": "off" }` keeps it awake, as Samsung's app's Sleep mode → Off does: network standby on, its own sleep timer off, and this app stops putting it to sleep too (`sleep` still does). `"standby"` or `"deep"` turns its timer back on |
 
 ## Clock
 

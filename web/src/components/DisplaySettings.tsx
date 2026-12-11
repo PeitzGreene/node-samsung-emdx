@@ -410,7 +410,9 @@ export function DisplaySettings({ display, status, onPatchDisplay, onOrientation
         {tab === "power" && (
           <>
             <SettingGroup title="This app">
-              <SettingRow label="Sleep after sending an image" hint="Minutes the display stays awake once it has the image, or after it wakes by itself (its daily panel care or its button). Every minute awake costs battery. 0 leaves it awake.">
+              <SettingRow label="Sleep after sending an image" hint={display.sleepMode === "off"
+                ? "Its sleep mode is Off, so this app doesn't put it to sleep at all. Its Sleep button still does."
+                : "Minutes the display stays awake once it has the image, or after it wakes by itself (its daily panel care or its button). Every minute awake costs battery. 0 leaves it awake."}>
                 <div className="flex items-center gap-1.5">
                   <CommitInput
                     aria-label="Sleep after sending an image, in minutes"
@@ -432,15 +434,19 @@ export function DisplaySettings({ display, status, onPatchDisplay, onOrientation
             {deviceNotice}
             {settings && (
               <SettingGroup title="On the display">
-                <SettingRow label="Sleep mode" hint="Deep sleep turns networking off: images wait until the display is woken by its button or its wake timer. Network standby lets this app wake it any time, but drains the battery faster. This app keeps the one you pick.">
+                <SettingRow label="Sleep mode" hint={
+                  settings.sleepMode === "off"
+                    ? "Off keeps it awake: images go out at once and it doesn't drop off the network, but it uses the battery far faster than sleeping. Best for a display that's plugged in. Its Sleep button still puts it to sleep."
+                    : "Deep sleep turns networking off: images wait until the display is woken by its button or its wake timer. Network standby lets this app wake it any time, but drains the battery faster. Off keeps it awake. This app keeps the one you pick."
+                }>
                   <Segmented
                     label="Sleep mode"
                     value={settings.sleepMode}
-                    options={[{ value: "standby", label: "Network standby" }, { value: "deep", label: "Deep" }]}
-                    onChange={sleepMode => apply({ sleepMode })}
+                    options={[{ value: "off", label: "Off" }, { value: "standby", label: "Network standby" }, { value: "deep", label: "Deep" }]}
+                    onChange={async sleepMode => { await apply({ sleepMode }); onDisplayUpdated(); load() }}
                   />
                 </SettingRow>
-                <SettingRow label="Sleep after" hint="The display's own timer, separate from this app's. The backup for when this app isn't running.">
+                {settings.sleepMode !== "off" && <SettingRow label="Sleep after" hint="The display's own timer, separate from this app's. The backup for when this app isn't running.">
                   <div className="flex items-center gap-1.5">
                     <CommitInput
                       aria-label="Sleep after, in minutes"
@@ -456,7 +462,7 @@ export function DisplaySettings({ display, status, onPatchDisplay, onOrientation
                     />
                     <span className="text-xs text-muted-foreground">min</span>
                   </div>
-                </SettingRow>
+                </SettingRow>}
                 <SettingRow label="Sleep when content finishes">
                   <Switch
                     aria-label="Sleep when content finishes"
@@ -467,7 +473,7 @@ export function DisplaySettings({ display, status, onPatchDisplay, onOrientation
                 <SettingRow label="Battery warning">
                   <Switch aria-label="Battery warning" checked={!!settings.batteryWarning} onCheckedChange={v => apply({ batteryWarning: v })} />
                 </SettingRow>
-                <SettingRow label="Screen protection time" hint="When the display wakes for its daily panel care. This app puts it back to sleep afterwards.">
+                <SettingRow label="Screen protection time" hint={`When the display wakes for its daily panel care.${settings.sleepMode === "off" ? "" : " This app puts it back to sleep afterwards."}`}>
                   <CommitInput
                     aria-label="Screen protection time"
                     type="time"

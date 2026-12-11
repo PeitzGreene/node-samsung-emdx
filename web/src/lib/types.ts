@@ -19,6 +19,8 @@ export interface DisplayConfig {
   upRotation?: number
   /** Guard against accidental changes once calibration is set */
   upLocked?: boolean
+  /** The sleep mode this app keeps it in; off means it never puts it to sleep */
+  sleepMode?: "standby" | "deep" | "off"
   /** Scene this display is placed on (perspective mode), or null */
   sceneId?: string | null
   /** Perspective quad corners relative to the scene origin: [TL, TR, BR, BL] */
@@ -75,7 +77,8 @@ export interface DeviceSettings {
   pictureMode: "vivid" | "custom" | null
   /** Only applies in the custom picture mode */
   color: number | null
-  sleepMode: "standby" | "deep" | null
+  /** off: network standby with its own sleep timer off, so it stays awake */
+  sleepMode: "standby" | "deep" | "off" | null
   /** Minutes; null while the display is on its built-in preset */
   sleepAfter: number | null
   sleepWhenContentDone: boolean | null

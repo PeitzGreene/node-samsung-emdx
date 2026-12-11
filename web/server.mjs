@@ -91,10 +91,13 @@ const WAKE_MINUTES = 10;
 
 // Network standby keeps the display's Wi-Fi listening so Wake-on-LAN works,
 // at a steady battery cost. Deep sleep is the default; a display opts in by
-// choosing Network standby as its sleep mode in this app.
+// choosing Network standby as its sleep mode in this app. Off is network
+// standby with the display's own sleep timer off, as Samsung's app sets it:
+// it stays awake, and this app doesn't put it to sleep either.
 function prefersStandby(displayId) {
-  return getDisplay(displayId)?.sleepMode === 'standby';
+  return ['standby', 'off'].includes(getDisplay(displayId)?.sleepMode);
 }
+const neverSleeps = (displayId) => getDisplay(displayId)?.sleepMode === 'off';
 
 // How long a push waits for a sleeping display. Wake-on-LAN brings one in
 // network standby up within a minute or so; one in deep sleep needs someone
@@ -402,7 +405,8 @@ function getSleepTimerInfo(displayId) {
 
 function scheduleSleep(displayId, { host, pin, mac, minutes, sleepMode = 'manual' }) {
   cancelSleepTimer(displayId);
-  if (!minutes || minutes <= 0) return;
+  // Sleep mode Off: only its Sleep button puts it to sleep
+  if (!minutes || minutes <= 0 || neverSleeps(displayId)) return;
 
   const sleepAt = Date.now() + minutes * 60_000;
   const info = { sleepAt, minutes, sleepMode };
@@ -1825,6 +1829,18 @@ app.get('/api/displays/:displayId/settings', resolveDisplay, async (req, res) =>
       settings: await device.getSettings(),
       timeZones: await device.getTimeZones().catch(() => []),
     })));
+    // Its own sleep timer off is what Samsung's app calls Sleep mode → Off.
+    // Turned on or off there, this app follows, so it stops (or starts again)
+    // putting it to sleep.
+    if (result.settings.sleepAfter === 0) result.settings.sleepMode = 'off';
+    const shown = result.settings.sleepMode;
+    if (shown && (shown === 'off') !== (getDisplay(displayId)?.sleepMode === 'off')) {
+      const displays = loadDisplays();
+      const display = displays.find(d => d.id === displayId);
+      if (display) { display.sleepMode = shown; saveDisplays(displays); }
+      if (shown === 'off') cancelSleepTimer(displayId);
+      noteChange('displays', displayId);
+    }
     extendSleepTimer(displayId);
     syncOrientation(displayId, result.settings.orientation);
     res.json(result);
@@ -1840,7 +1856,14 @@ app.put('/api/displays/:displayId/settings', resolveDisplay, async (req, res) =>
   const { host, pin } = req.display;
   if (!host || !pin) return res.status(400).json({ error: 'Display has no host/pin configured' });
 
-  const changes = req.body ?? {};
+  const changes = { ...(req.body ?? {}) };
+  // Sleep mode Off is what a display set to Off in Samsung's app reads back:
+  // network standby on, its sleep timer off, and no sleeping when content
+  // finishes. Leaving Off puts the timer back to the display's default, as the
+  // app does after any sleep mode change.
+  const chosenMode = changes.sleepMode;
+  if (chosenMode === 'off') Object.assign(changes, { sleepMode: 'standby', sleepAfter: 0, sleepWhenContentDone: false });
+  const mayRestoreTimer = ['standby', 'deep'].includes(chosenMode) && changes.sleepAfter === undefined;
   const names = Object.keys(SETTINGS).filter(name => changes[name] !== undefined);
   if (!names.length) return res.status(400).json({ error: 'No known settings in request' });
   try {
@@ -1852,19 +1875,29 @@ app.put('/api/displays/:displayId/settings', resolveDisplay, async (req, res) =>
   try {
     await settingsInTurn(displayId, () => withDevice(getDisplay(displayId), async device => {
       for (const name of names) await device.setSetting(name, changes[name]);
+      // Its timer may have been turned off here or in Samsung's app
+      if (mayRestoreTimer && await device.getSetting('sleepAfter').catch(() => null) === 0) {
+        await device.sendCommand({ commandId: 0xC6, data: [0x81, 0x08] });
+      }
       // Save inside the turn, so the next queued request logs in with the new PIN.
       // The sleep mode is kept too: pushes and sleeps set it from here.
-      if (changes.pin || changes.sleepMode) {
+      if (changes.pin || chosenMode) {
         const displays = loadDisplays();
         const display = displays.find(d => d.id === displayId);
         if (changes.pin) display.pin = changes.pin;
-        if (changes.sleepMode) display.sleepMode = changes.sleepMode;
+        if (chosenMode) display.sleepMode = chosenMode;
         saveDisplays(displays);
       }
     }));
-    extendSleepTimer(displayId);
+    if (chosenMode === 'off') {
+      cancelSleepTimer(displayId);
+      console.log(`☀️  [${displayId.slice(0, 8)}] Sleep mode off: it stays awake, and this app won't put it to sleep`);
+    } else extendSleepTimer(displayId);
     // Keep the status every client shows in step with what just changed
-    if (changes.sleepMode) noteStatus(displayId, { networkStandby: changes.sleepMode === 'standby' });
+    if (chosenMode) {
+      noteStatus(displayId, { networkStandby: chosenMode !== 'deep' });
+      noteChange('displays', displayId);
+    }
     if (changes.deviceName) noteStatus(displayId, { deviceName: changes.deviceName });
     if (changes.orientation) syncOrientation(displayId, changes.orientation);
     if (changes.pin || changes.sleepMode) retryStopped(displayId);
@@ -3003,7 +3036,7 @@ app.get('/api/state', (_req, res) => {
       softwareVersion: statusCache.get(d.id)?.info?.softwareVersion ?? null,
       orientation: frameOrientation(d),
       awake: !!status,
-      sleepMode: prefersStandby(d.id) ? 'standby' : 'deep',
+      sleepMode: d.sleepMode === 'off' ? 'off' : prefersStandby(d.id) ? 'standby' : 'deep',
       sleepAt: status?.sleepTimer?.sleepAt ?? null,
       battery: lastBatteryReading(d.id),
       clock: status?.clock ?? statusCache.get(d.id)?.lastClock ?? null,

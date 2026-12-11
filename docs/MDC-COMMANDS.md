@@ -134,8 +134,8 @@ before relying on it.
 | Source | `0xC7`/`0x81` | `81 03` USB, `81 04` the normal source; the app re-uploads the certificate and thumbnail request when returning to `04` | Confirmed |
 | Screen protector time | `0x1B`/`0xB0` | `b0 80 02 <HH> <MM>`; 3 am is `03 00`, 24-hour format unconfirmed. Read adds `81 04 <HH> <MM> 04 0b` | Confirmed |
 | Wallpaper color | `0x21`/`0x90` | `90 00 <n>`: 0 white, 1 black, 2 red, 3 green, 4 blue, 5 yellow | Confirmed |
-| Sleep mode | `0xB5` | `00` deep sleep, `01` network standby on; the app follows it with `0xC6` `81 08` (see below) | Confirmed |
-| Sleep after | `0xC6`/`0x81` | `81 f0 00 <minutes>`: 16 min is `f0 00 10`, 18 min is `f0 00 12`. Some values are stored as presets: writing 5 min is ACKed as `81 f0 00 05` but reads back `81 06`, while 7 min reads back `81 f0 00 07`. 5 min is the lowest Samsung's app offers. Above 255 minutes unconfirmed | Confirmed |
+| Sleep mode | `0xB5` | `00` deep sleep, `01` network standby on; the app follows it with `0xC6` `81 08` (see below). Samsung's app also offers **Off**: a display set to Off there reads back `0xB5` `01`, `0xC6` `81 00` and `0xC7` `53 01 00`, and writing those three (`tools/sleep-mode.mjs --set off`) makes Samsung's app show Off | Confirmed |
+| Sleep after | `0xC6`/`0x81` | `81 00` is off: the display never sleeps by itself (Samsung's app's Sleep mode → Off). `81 f0 00 <minutes>`: 16 min is `f0 00 10`, 18 min is `f0 00 12`. Some values are stored as presets: writing 5 min is ACKed as `81 f0 00 05` but reads back `81 06`, while 7 min reads back `81 f0 00 07`. 5 min is the lowest Samsung's app offers. Above 255 minutes unconfirmed | Confirmed |
 | Sleep when content finishes | `0xC7`/`0x53` | `53 01 <00/01>`; read with `53` | Confirmed |
 | Battery warning | `0x1B`/`0x73` | `73 00 <00/01>` | Confirmed |
 | Button lock | `0x5F` | `00` off, `01` on | Confirmed |

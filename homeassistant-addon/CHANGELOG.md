@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0
+
+- **Sleep mode → Off** in a display's settings, as in Samsung's app: it stays awake and on the network, and this app stops putting it to sleep (its Sleep button still does). For displays that are plugged in. Switching back to Network standby or Deep turns the display's own sleep timer on again
+- A display set to Off in Samsung's app is recognized, and this app stops putting it to sleep too
+- `tools/sleep-mode.mjs` reads a display's raw sleep settings, or sets its sleep mode the way Samsung's app does
+
 ## 1.3.0
 
 - Transparent PNG, WebP and GIF images keep their transparency instead of turning black, in sends, queues, the library and spans. The background color shows through: choose it in the designer (white to start with), in Settings → Images, or per send
