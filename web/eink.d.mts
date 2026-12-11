@@ -40,3 +40,6 @@ export declare const PANEL_PALETTE: readonly PanelColor[]
 export declare function ditherToPanel(data: Uint8ClampedArray, width: number, height: number): void
 export declare function boxDownscale(data: Uint8ClampedArray, width: number, height: number, s: number):
   { data: Uint8ClampedArray<ArrayBuffer>; width: number; height: number }
+export declare const CALENDAR_INKS: Readonly<Record<"black" | "red" | "green" | "blue" | "yellow", string>>
+/** The panel ink a calendar's own color is drawn in */
+export declare function inkFor(color: string | null | undefined): string

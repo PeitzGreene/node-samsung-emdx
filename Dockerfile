@@ -41,7 +41,9 @@ RUN cd web && npm ci --omit=dev && npm cache clean --force \
 
 COPY lib/ lib/
 COPY bin/ bin/
-COPY web/server.mjs web/providers.mjs web/depth.mjs web/eink.mjs web/span.mjs web/
+COPY web/server.mjs web/providers.mjs web/depth.mjs web/eink.mjs web/span.mjs web/fonts.mjs web/calendar.mjs web/
+# Inter (SIL Open Font License, fonts/OFL.txt): the image has no fonts of its own
+COPY web/fonts/ web/fonts/
 COPY --from=frontend /app/web/dist web/dist
 
 # Writable state, owned by the unprivileged user so named volumes inherit it:

@@ -19,6 +19,7 @@
     "clsx": "^2.1.1",
     "express": "^5.2.1",
     "get-port": "^7.1.0",
+    "ical.js": "^2.2.1",
     "lucide-react": "^0.575.0",
     "multer": "^2.0.2",
     "react": "^19.2.0",

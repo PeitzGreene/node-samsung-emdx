@@ -12,6 +12,7 @@ import { Switch } from "@/components/ui/switch"
 import { RailPanelShell } from "@/components/RightRail"
 import { ImageDesigner, type DesignResult } from "@/components/ImageDesigner"
 import { ScheduleEditor } from "@/components/ScheduleEditor"
+import { CalendarFeed } from "@/components/CalendarFeed"
 import { withWakeHint } from "@/lib/wakeHint"
 import { readSend, toastSend } from "@/lib/send"
 import type {
@@ -145,7 +146,8 @@ export function QueuePanel({ open, display, status, defaultProfile, onDisplayUpd
   }
 
   const providerName = providerConfig.providers.find(p => p.id === providerConfig.activeProvider)?.name ?? "the provider"
-  const sourceLabel = providerConfig.sourceMode === "provider" ? `one from ${providerName}` : "the next image from its queue"
+  const calendarFeed = providerConfig.sourceMode === "provider" && providerConfig.activeProvider === "apple-calendar"
+  const sourceLabel = calendarFeed ? "its calendar" : providerConfig.sourceMode === "provider" ? `one from ${providerName}` : "the next image from its queue"
 
   useEffect(() => {
     if (!open) return
@@ -354,6 +356,10 @@ export function QueuePanel({ open, display, status, defaultProfile, onDisplayUpd
                     ))}
                   </SelectContent>
                 </Select>
+              )}
+              {calendarFeed && <CalendarFeed display={display} onSent={onDisplayUpdated} />}
+              {providerConfig.sourceMode === "provider" && !providerConfig.providers.some(p => p.id === "apple-calendar") && (
+                <p className="text-[11px] leading-relaxed text-muted-foreground">For your Apple calendar, sign in to iCloud under Settings → Calendar.</p>
               )}
             </div>
 

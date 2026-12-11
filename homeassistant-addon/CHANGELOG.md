@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased: Apple Calendar (experimental, on the calendar branch)
+
+- **Apple Calendar**: sign in to iCloud with an app-specific password (Settings → Calendar), and a display shows your coming days as an agenda. Choose its calendars and 1 to 14 days in its queue, under Provider → Apple Calendar, with a preview and Send now. Repeating events, moved and cancelled occurrences, all-day and multi-day events and time zones are all handled. Each calendar is drawn in the panel ink nearest its color, and portrait and landscape displays get their own layout
+- A scheduled calendar that hasn't changed isn't sent again, which saves the display's battery
+- Text on the display uses the bundled Inter font
+
 ## 1.4.0
 
 - **Sleep mode → Off** in a display's settings, as in Samsung's app: it stays awake and on the network, and this app stops putting it to sleep (its Sleep button still does). For displays that are plugged in. Switching back to Network standby or Deep turns the display's own sleep timer on again

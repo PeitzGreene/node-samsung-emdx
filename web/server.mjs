@@ -1,3 +1,5 @@
+// First, so text is drawn with the bundled fonts
+import './fonts.mjs';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -11,6 +13,7 @@ import { Device, discover, SETTINGS } from '../lib/index.mjs';
 import { fetchFromProvider, downloadImage, BUILT_IN_PROVIDERS } from './providers.mjs';
 import { DEFAULT_PROFILE, PROFILES, adjustPixels, isNeutralAdjust, profileAdjust, sanitizeAdjust, sharpenOptions } from './eink.mjs';
 import { sameMembers, sizedEdit, wallLayout } from './span.mjs';
+import { CalendarError, ICLOUD_CALDAV, fetchEvents, listCalendars, renderAgenda } from './calendar.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -247,9 +250,91 @@ function saveDisplayMode(id, mode) {
   ensureDisplayDir(id); writeJson(path.join(displayDir(id), 'mode.json'), { mode: mode === 'scheduled' ? 'scheduled' : 'manual' });
 }
 
+// The calendar is a feed like the others once the app is signed in to iCloud
+const CALENDAR_PROVIDER = { id: 'apple-calendar', name: 'Apple Calendar', type: 'calendar', builtin: true };
+
 function getAllDisplayProviders(displayId) {
   const config = loadDisplayProviders(displayId);
-  return [...BUILT_IN_PROVIDERS, ...config.customProviders];
+  return [...BUILT_IN_PROVIDERS, ...(loadCalendarAccount() ? [CALENDAR_PROVIDER] : []), ...config.customProviders];
+}
+
+// ─── Calendar ────────────────────────────────────────────────────────────────
+// One iCloud sign-in for the app (an Apple ID and an app-specific password),
+// kept with the app's data and readable only by it. The password never leaves
+// through the API. Each display chooses which calendars it shows and how many
+// days ahead.
+
+const CALENDAR_JSON = path.join(DISPLAYS_DIR, 'calendar.json');
+const CALENDAR_DAYS = [1, 3, 5, 7, 14];
+
+function loadCalendarAccount() {
+  const account = readJson(CALENDAR_JSON, null);
+  return account?.appleId && account?.password ? account : null;
+}
+function saveCalendarAccount(account) {
+  ensureDisplaysDir();
+  fs.writeFileSync(CALENDAR_JSON, JSON.stringify(account, null, 2), { mode: 0o600 });
+  fs.chmodSync(CALENDAR_JSON, 0o600);
+}
+// What the API shows of it: never the password
+function publicCalendarAccount(account = loadCalendarAccount()) {
+  if (!account) return { connected: false };
+  return {
+    connected: true,
+    appleId: account.appleId,
+    server: account.server && account.server !== ICLOUD_CALDAV ? account.server : null,
+    calendars: account.calendars ?? [],
+    checkedAt: account.checkedAt ?? null,
+  };
+}
+
+function displayCalendarOptions(displayId) {
+  const saved = loadDisplayProviders(displayId).calendar ?? {};
+  return {
+    // null shows every calendar
+    calendars: Array.isArray(saved.calendars) ? saved.calendars : null,
+    days: CALENDAR_DAYS.includes(saved.days) ? saved.days : 7,
+  };
+}
+
+// A calendar problem as an answer: the server's words, as a 502 since it's
+// the calendar server that failed
+function calendarFailure(err) {
+  if (err instanceof RequestError) return err;
+  if (err instanceof CalendarError) return new RequestError(err.message, err.kind === 'auth' ? 401 : 502);
+  return new RequestError(`Couldn't read the calendar: ${err.message}`, 502);
+}
+
+// The display's agenda, drawn now at its panel size: { image, title }
+async function renderCalendarFor(display) {
+  const account = loadCalendarAccount();
+  if (!account) throw new RequestError('Sign in to iCloud first, in Settings → Calendar', 409);
+  const { calendars: chosen, days } = displayCalendarOptions(display.id);
+  const calendars = (account.calendars ?? []).filter(c => !chosen || chosen.includes(c.id));
+  if (!calendars.length) throw new RequestError('Choose at least one calendar for this display', 409);
+  const now = new Date();
+  const from = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const to = new Date(from.getFullYear(), from.getMonth(), from.getDate() + days);
+  let events;
+  try { events = await fetchEvents(account, calendars, from, to); }
+  catch (err) { throw calendarFailure(err); }
+  const [width, height] = frameDims(display);
+  return renderAgenda({ width, height, events, calendars, days, now });
+}
+
+// What a display's feed gives now, ready to send: { source, edit, rendered,
+// title }. A photo feed covers the panel; the calendar is drawn to fit it and
+// goes as it is, without a tone that would soften its text.
+async function imageFromFeed(display, provider, sizing = {}) {
+  if (provider.type === 'calendar') {
+    const { image, title } = await renderCalendarFor(display);
+    return { source: image, edit: SLICE_EDIT, rendered: image, title };
+  }
+  const result = await fetchFromProvider(provider);
+  if (!result.imageUrl) throw new RequestError('Its feed returned no image', 502);
+  const source = await normalizeImage(await downloadImage(result.imageUrl));
+  const rendered = await applyQueueEdit(source, null, display, { fit: 'fill', ...sizing });
+  return { source, edit: null, rendered, title: result.title || provider.name };
 }
 
 // ─── App settings ─────────────────────────────────────────────────────────────
@@ -1361,13 +1446,16 @@ async function runScheduledWake(displayId) {
     const providers = loadDisplayProviders(displayId);
     if (providers.sourceMode === 'provider') {
       const provider = getAllDisplayProviders(displayId).find(p => p.id === providers.activeProvider);
-      if (!provider) throw new Error('Its feed is no longer available');
-      const result = await fetchFromProvider(provider);
-      if (!result.imageUrl) throw new Error('Its feed returned no image');
-      const source = await normalizeImage(await downloadImage(result.imageUrl));
-      setCurrentSource(displayId, source, null);
-      const rendered = await applyQueueEdit(source, null, display, { fit: 'fill' });
-      deliver(displayId, rendered, { label: result.title || provider.name, source: 'schedule', wait: false });
+      if (!provider) throw new Error(providers.activeProvider === CALENDAR_PROVIDER.id ? 'The app is signed out of iCloud' : 'Its feed is no longer available');
+      const { source, edit, rendered, title } = await imageFromFeed(display, provider);
+      // An agenda that hasn't changed isn't worth a redraw and its battery
+      const lastPath = getDisplayLastImagePath(displayId);
+      if (provider.type === 'calendar' && !hasWaitingDelivery(displayId) && fs.existsSync(lastPath) && fs.readFileSync(lastPath).equals(rendered)) {
+        console.log('   📅 The calendar is the same as what it shows, so nothing is sent');
+        return;
+      }
+      setCurrentSource(displayId, source, edit);
+      deliver(displayId, rendered, { label: title, source: 'schedule', wait: false });
     } else {
       await pushNextQueueImage(displayId, null, { source: 'schedule', wait: false });
     }
@@ -2898,6 +2986,9 @@ app.get('/api/displays/:displayId/providers/:providerId/preview', resolveDisplay
   const allProviders = getAllDisplayProviders(req.params.displayId);
   const provider = allProviders.find(p => p.id === req.params.providerId);
   if (!provider) return res.status(404).json({ error: 'Provider not found' });
+  if (provider.type === 'calendar') {
+    return res.json({ title: provider.name, imageUrl: `api/displays/${req.params.displayId}/calendar/image?t=${Date.now()}`, source: provider.name, providerId: provider.id, date: null });
+  }
   try { res.json(await fetchFromProvider(provider)); }
   catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -2907,14 +2998,92 @@ app.post('/api/displays/:displayId/providers/apply', resolveDisplay, handle(asyn
   const config = loadDisplayProviders(displayId);
   const provider = getAllDisplayProviders(displayId).find(p => p.id === config.activeProvider);
   if (!provider) throw new RequestError('Active provider not found', 404);
-  const result = await fetchFromProvider(provider);
-  if (!result.imageUrl) throw new RequestError('Provider returned no image');
-  const source = await normalizeImage(await downloadImage(result.imageUrl));
-  setCurrentSource(displayId, source, null);
   const opts = sendOptions(req.body);
-  // Feed images cover the panel unless asked otherwise
-  const rendered = await applyQueueEdit(source, null, req.display, { fit: 'fill', ...opts });
-  sendOutcome(res, await deliver(displayId, rendered, { ...opts, label: result.title || provider.name, source: 'feed' }), { title: result.title });
+  const { source, edit, rendered, title } = await imageFromFeed(req.display, provider, opts);
+  setCurrentSource(displayId, source, edit);
+  sendOutcome(res, await deliver(displayId, rendered, { ...opts, label: title, source: 'feed' }), { title });
+}));
+
+// ─── Calendar: the iCloud sign-in ───────────────────────────────────────────
+
+app.get('/api/calendar', (_req, res) => res.json(publicCalendarAccount()));
+
+// Body: { appleId, password } (an app-specific password from appleid.apple.com),
+// and for another CalDAV server than iCloud, its address as `server`. Signs in
+// and lists the calendars; nothing is saved unless that works.
+app.put('/api/calendar', handle(async (req, res) => {
+  const appleId = String(req.body?.appleId ?? '').trim();
+  const password = String(req.body?.password ?? '').replace(/\s+/g, '');
+  const server = String(req.body?.server ?? '').trim() || ICLOUD_CALDAV;
+  if (!appleId) throw new RequestError('Enter your Apple ID');
+  if (!password) throw new RequestError('Enter an app-specific password');
+  if (!/^https?:\/\/[^/\s]+/i.test(server)) throw new RequestError('server must be an http(s) address');
+  const account = { appleId, password, server };
+  let calendars;
+  try { calendars = await listCalendars(account); }
+  catch (err) {
+    const failure = calendarFailure(err);
+    // A sign-in that's turned down is the request's fault, not the server's
+    throw err instanceof CalendarError && err.kind === 'auth' ? new RequestError(failure.message, 400) : failure;
+  }
+  saveCalendarAccount({ ...account, calendars, checkedAt: Date.now() });
+  console.log(`📅 Calendar: signed in, ${calendars.length} calendar${calendars.length === 1 ? '' : 's'}`);
+  noteChange('calendar');
+  res.json(publicCalendarAccount());
+}));
+
+// Reads the list of calendars again, after one was added or renamed
+app.post('/api/calendar/refresh', handle(async (_req, res) => {
+  const account = loadCalendarAccount();
+  if (!account) throw new RequestError('Not signed in to iCloud', 409);
+  let calendars;
+  try { calendars = await listCalendars(account); }
+  catch (err) { throw calendarFailure(err); }
+  saveCalendarAccount({ ...account, calendars, checkedAt: Date.now() });
+  noteChange('calendar');
+  res.json(publicCalendarAccount());
+}));
+
+// Signs out: the Apple ID and password are deleted. Displays showing the
+// calendar keep their last image.
+app.delete('/api/calendar', (_req, res) => {
+  fs.rmSync(CALENDAR_JSON, { force: true });
+  console.log('📅 Calendar: signed out');
+  noteChange('calendar');
+  res.json({ success: true });
+});
+
+// ─── Per-display: Calendar ──────────────────────────────────────────────────
+
+app.get('/api/displays/:displayId/calendar', resolveDisplay, (req, res) => {
+  res.json({ ...displayCalendarOptions(req.params.displayId), dayChoices: CALENDAR_DAYS, account: publicCalendarAccount() });
+});
+
+// Body: { calendars?: [ids] | null (every one), days?: 1 | 3 | 5 | 7 | 14 }
+app.put('/api/displays/:displayId/calendar', resolveDisplay, handle(async (req, res) => {
+  const displayId = req.params.displayId;
+  const config = loadDisplayProviders(displayId);
+  const next = { ...displayCalendarOptions(displayId) };
+  if (req.body?.calendars !== undefined) {
+    const ids = req.body.calendars;
+    if (ids !== null && (!Array.isArray(ids) || ids.some(id => typeof id !== 'string'))) throw new RequestError('calendars must be a list of calendar ids, or null for every one');
+    next.calendars = ids;
+  }
+  if (req.body?.days !== undefined) {
+    if (!CALENDAR_DAYS.includes(req.body.days)) throw new RequestError(`days must be one of: ${CALENDAR_DAYS.join(', ')}`);
+    next.days = req.body.days;
+  }
+  saveDisplayProviders(displayId, { ...config, calendar: next });
+  noteChange('schedule', displayId);
+  res.json(next);
+}));
+
+// The agenda as the display would get it now, as a JPEG
+app.get('/api/displays/:displayId/calendar/image', resolveDisplay, handle(async (req, res) => {
+  const { image } = await renderCalendarFor(req.display);
+  res.header('Content-Type', 'image/jpeg');
+  res.header('Cache-Control', 'no-store');
+  res.send(image);
 }));
 
 // ─── Per-display: Delivery ──────────────────────────────────────────────────

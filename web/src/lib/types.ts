@@ -235,6 +235,28 @@ export interface ProviderPreview {
   date: string | null
 }
 
+/** One of the signed-in account's calendars; id is its address */
+export interface CalendarInfo { id: string; name: string; color: string | null }
+
+/** The app's iCloud sign-in, as the API shows it: never the password */
+export interface CalendarAccount {
+  connected: boolean
+  appleId?: string
+  /** Another CalDAV server than iCloud, if one was given */
+  server?: string | null
+  calendars?: CalendarInfo[]
+  checkedAt?: number | null
+}
+
+/** What a display's calendar shows */
+export interface DisplayCalendar {
+  /** null shows every calendar */
+  calendars: string[] | null
+  days: number
+  dayChoices: number[]
+  account: CalendarAccount
+}
+
 export type SleepMode = "manual" | "scheduled"
 
 /** How much picture hides between neighbouring screens, in millimetres */

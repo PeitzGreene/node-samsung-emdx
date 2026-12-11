@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react"
-import { Check, CircleAlert, ImageIcon, Loader2, Palette, Plus, Server } from "lucide-react"
+import { CalendarDays, Check, CircleAlert, ImageIcon, Loader2, Palette, Plus, Server } from "lucide-react"
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { SettingGroup, SettingRow } from "@/components/ui/setting-row"
 import { Segmented } from "@/components/ui/segmented"
 import { Switch } from "@/components/ui/switch"
+import { CalendarSettings } from "@/components/CalendarSettings"
 import { DisplaySettings } from "@/components/DisplaySettings"
 import { displayState, type Orientation } from "@/lib/displayState"
 import { ACCENT_THEMES } from "@/lib/theme"
@@ -20,7 +21,7 @@ type AppPatch = {
 }
 
 interface SettingsDialogProps {
-  /** "general" | "images" | "appearance" | a display's id */
+  /** "general" | "images" | "calendar" | "appearance" | a display's id */
   page: string
   onPageChange: (page: string) => void
   onClose: () => void
@@ -319,6 +320,7 @@ export function SettingsDialog({
           <DialogTitle className="hidden px-2.5 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground sm:block">Settings</DialogTitle>
           {navItem("general", "General", <Server className="h-4 w-4 shrink-0" />, needsAddress)}
           {navItem("images", "Images", <ImageIcon className="h-4 w-4 shrink-0" />)}
+          {navItem("calendar", "Calendar", <CalendarDays className="h-4 w-4 shrink-0" />)}
           {navItem("appearance", "Appearance", <Palette className="h-4 w-4 shrink-0" />)}
 
           <p className="eyebrow hidden px-2.5 pb-1 pt-4 sm:block">Displays</p>
@@ -341,6 +343,7 @@ export function SettingsDialog({
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {page === "general" && <GeneralPage settings={settings} onSave={onSave} />}
           {page === "images" && <ImagesPage settings={settings} onSave={onSave} />}
+          {page === "calendar" && <CalendarSettings />}
           {page === "appearance" && <AppearancePage theme={theme} onThemeChange={onThemeChange} />}
           {display && (
             <DisplaySettings

@@ -66,7 +66,7 @@ Sends the image the display shows once more, as it was laid out: after turning i
 
 ### `POST /api/displays/:display/providers/apply`
 
-Sends the latest image from the display's chosen feed (NASA, Wikimedia and so on). Feed images fill the panel unless you pass `fit`.
+Sends the latest image from the display's chosen feed (NASA, Wikimedia and so on, or its calendar). Feed images fill the panel unless you pass `fit`.
 
 ### `POST /api/groups/:group/span`
 
@@ -209,6 +209,26 @@ A display on a schedule gets the next image from its queue (or its feed) at each
 
 ```bash
 curl -X POST http://localhost:3001/api/gallery -F category=Botanical -F images=@fern.jpg -F images=@moss.png
+```
+
+## Calendar
+
+The app can sign in to iCloud with an Apple ID and an [app-specific password](https://support.apple.com/102654), and draw a display's coming days as an agenda. Once signed in, **Apple Calendar** (`apple-calendar`) is one of each display's feeds: choose it with `PUT /api/displays/:display/providers/active` and its schedule sends the agenda. A scheduled agenda that hasn't changed since the last one isn't sent again.
+
+| | |
+| --- | --- |
+| `GET /api/calendar` | `{ connected, appleId, calendars: [{ id, name, color }] }`. Never the password |
+| `PUT /api/calendar` | Signs in: `{ "appleId": "…", "password": "xxxx-xxxx-xxxx-xxxx" }`. Lists the calendars first, and saves nothing unless that works (`400` for a password Apple turns down). Any other CalDAV server works too: add its address as `server` |
+| `POST /api/calendar/refresh` | Reads the list of calendars again |
+| `DELETE /api/calendar` | Signs out, deleting the Apple ID and password |
+| `GET /api/displays/:display/calendar` | Its choices: `{ calendars, days }`. `calendars` is a list of calendar ids, or `null` for every one |
+| `PUT /api/displays/:display/calendar` | Changes them, for example `{ "calendars": null, "days": 5 }`. `days` is 1, 3, 5, 7 or 14 |
+| `GET /api/displays/:display/calendar/image` | The agenda as it would go out now, as a JPEG |
+
+```bash
+curl -X PUT http://localhost:3001/api/displays/kitchen/providers/active \
+  -H 'Content-Type: application/json' -d '{"sourceMode": "provider", "activeProvider": "apple-calendar"}'
+curl -X POST http://localhost:3001/api/displays/kitchen/providers/apply
 ```
 
 ## Settings

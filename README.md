@@ -16,6 +16,7 @@ A browser-based UI for designing images and sending them to the display.
 - Undo and redo. Designs are saved separately, so the original image is never changed
 - Queue with schedules: several wake times a day on chosen days, or every few minutes or hours (optionally only between two times of day), from the queue or an image feed
 - Artwork library: browse it, upload your own artwork into categories, and queue it on any display
+- Apple Calendar: sign in to iCloud with an app-specific password, and a display shows your coming days as an agenda, each calendar in the panel ink nearest its color. Its schedule keeps it current, and an agenda that hasn't changed isn't sent again (Settings → Calendar, then the display's queue → Provider → Apple Calendar)
 - One image spanned across a group of displays, with their frames and gaps taken out so lines stay straight across them
 - Every image is resized to the panel's exact resolution: fit (with bars), fill (cropped) or stretch, chosen under Settings → Images or per send
 - Portrait and landscape linked between the viewer and the display, and an **Upside down** setting for one hung the other way up
@@ -231,6 +232,10 @@ node bin/index.mjs status --host 192.168.0.123 --pin 123456
 - **[HTTP API](docs/API.md)** — Sending images, groups, schedules, the library, clocks and status
 - **[Home Assistant](docs/HOME-ASSISTANT.md)** — The integration's setup, entities and services
 - **[MDC Commands](docs/MDC-COMMANDS.md)** — Known command surface, and how to capture new commands from Samsung's app with `tools/mdc-proxy.mjs`
+
+## Fonts
+
+Text on the display (the calendar) is drawn with [Inter](https://github.com/rsms/inter), bundled in `web/fonts` under the SIL Open Font License (`web/fonts/OFL.txt`).
 
 ## References
 

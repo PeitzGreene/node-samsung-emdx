@@ -188,3 +188,23 @@ export function boxDownscale(data, width, height, s) {
   }
   return { data: out, width: w, height: h };
 }
+
+// ─── Calendar colors ─────────────────────────────────────────────────────────
+// The panel ink a calendar's color is drawn in: black text on white, with
+// each calendar marked in one of these so it stays sharp instead of dithered.
+export const CALENDAR_INKS = { black: '#000000', red: '#ff0000', green: '#00a000', blue: '#0000ff', yellow: '#ffff00' };
+// By hue: Apple's sky blue is blue and its orange red, however light they are.
+// Greys, browns and near-blacks are black.
+export function inkFor(color) {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(color ?? '');
+  if (!m) return CALENDAR_INKS.black;
+  const [r, g, b] = m.slice(1, 4).map(v => parseInt(v, 16) / 255);
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), c = max - min;
+  if (max < 0.25 || c / max < 0.35) return CALENDAR_INKS.black;
+  const h = (max === r ? ((g - b) / c + 6) % 6 : max === g ? (b - r) / c + 2 : (r - g) / c + 4) * 60;
+  if (h < 33 || h >= 330) return CALENDAR_INKS.red;
+  if (h < 70) return CALENDAR_INKS.yellow;
+  if (h < 165) return CALENDAR_INKS.green;
+  return CALENDAR_INKS.blue;
+}
+

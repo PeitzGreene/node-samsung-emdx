@@ -57,9 +57,19 @@ If you reach Home Assistant through nginx (the **NGINX Home Assistant SSL proxy*
 
 Opening Home Assistant by its local address (`http://homeassistant.local:8123`) goes around the proxy, so sending works there either way.
 
+## Calendar
+
+A display can show your Apple calendars as an agenda of the coming days.
+
+1. Make an app-specific password at [account.apple.com](https://account.apple.com) → Sign-In and Security → App-Specific Passwords. Your usual Apple ID password won't work.
+2. In the app, open Settings → **Calendar** and sign in with your Apple ID and that password.
+3. Open the display's queue, set its source to **Provider → Apple Calendar**, and pick its calendars and how many days it shows. Turn its schedule on for when it updates: once or twice a day is plenty, since every update costs battery. An agenda that hasn't changed isn't sent again.
+
+The password is kept in the add-on's data, so it's in your Home Assistant backups too. To stop the app using it, sign out in Settings → Calendar, or revoke it at account.apple.com.
+
 ## Data and backups
 
-Displays, queues, groups, schedules and uploaded artwork live in the add-on's data and are included in Home Assistant backups. Thumbnails and the depth model used for room photos are a cache that's left out of backups and made again when needed.
+Displays, queues, groups, schedules, uploaded artwork and the calendar sign-in live in the add-on's data and are included in Home Assistant backups. Thumbnails and the depth model used for room photos are a cache that's left out of backups and made again when needed.
 
 ## Running it without Home Assistant
 
